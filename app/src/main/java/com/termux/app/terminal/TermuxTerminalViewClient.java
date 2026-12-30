@@ -211,24 +211,38 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public void onSingleTapUp(MotionEvent e) {
-        TerminalEmulator term = mActivity.getCurrentSession().getEmulator();
+        TerminalSession session = mActivity.getCurrentSession();
+        TerminalEmulator term = session == null ? null : session.getEmulator();
         int[] columnAndRow = mActivity.getTerminalView().getColumnAndRow(e, true);
+        int column = columnAndRow[0];
+        int row = columnAndRow[1];
 
-        // OSC 8 hyperlinks win over guessing a URL from the text under the finger.
-        String hyperlink = term.getHyperlinkUriAt(columnAndRow[1], columnAndRow[0]);
-        if (hyperlink != null && !hyperlink.isEmpty()) {
-            ShareUtils.openUrl(mActivity, hyperlink);
-            return;
-        }
+        // A tap is dispatched after the double-tap timeout, so in the meantime the soft keyboard
+        // may have opened and resized the emulator under the stored tap coordinates. Only look up
+        // links when the tap still falls inside the current screen or transcript.
+        boolean validPosition = term != null
+            && row >= -term.getScreen().getActiveTranscriptRows()
+            && row < term.mRows
+            && column >= 0
+            && column < term.mColumns;
 
-        if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
-            String wordAtTap = term.getScreen().getWordAtLocation(columnAndRow[0], columnAndRow[1]);
-            LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(wordAtTap);
-
-            if (!urlSet.isEmpty()) {
-                String url = (String) urlSet.iterator().next();
-                ShareUtils.openUrl(mActivity, url);
+        if (validPosition) {
+            // OSC 8 hyperlinks win over guessing a URL from the text under the finger.
+            String hyperlink = term.getHyperlinkUriAt(row, column);
+            if (hyperlink != null && !hyperlink.isEmpty()) {
+                ShareUtils.openUrl(mActivity, hyperlink);
                 return;
+            }
+
+            if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
+                String wordAtTap = term.getScreen().getWordAtLocation(column, row);
+                LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(wordAtTap);
+
+                if (!urlSet.isEmpty()) {
+                    String url = (String) urlSet.iterator().next();
+                    ShareUtils.openUrl(mActivity, url);
+                    return;
+                }
             }
         }
 

@@ -593,8 +593,18 @@ public final class TermuxOverlayManager {
         if (mTerminalView == null || mTerminalView.mEmulator == null) return false;
         TerminalEmulator term = mTerminalView.mEmulator;
         int[] columnAndRow = mTerminalView.getColumnAndRow(event, true);
+        int column = columnAndRow[0];
+        int row = columnAndRow[1];
 
-        String hyperlink = term.getHyperlinkUriAt(columnAndRow[1], columnAndRow[0]);
+        // The tap is dispatched after the double-tap timeout, so the panel may have been resized in
+        // the meantime. Skip link lookup if the stored tap coordinates are outside the screen.
+        boolean validPosition = row >= -term.getScreen().getActiveTranscriptRows()
+            && row < term.mRows
+            && column >= 0
+            && column < term.mColumns;
+        if (!validPosition) return false;
+
+        String hyperlink = term.getHyperlinkUriAt(row, column);
         if (hyperlink != null && !hyperlink.isEmpty()) {
             openOverlayUrl(hyperlink);
             return true;
@@ -602,7 +612,7 @@ public final class TermuxOverlayManager {
 
         TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
         if (properties != null && properties.shouldOpenTerminalTranscriptURLOnClick()) {
-            String wordAtTap = term.getScreen().getWordAtLocation(columnAndRow[0], columnAndRow[1]);
+            String wordAtTap = term.getScreen().getWordAtLocation(column, row);
             LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(wordAtTap);
             if (!urlSet.isEmpty()) {
                 openOverlayUrl((String) urlSet.iterator().next());

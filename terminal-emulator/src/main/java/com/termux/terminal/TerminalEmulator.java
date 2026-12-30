@@ -3275,6 +3275,9 @@ public final class TerminalEmulator {
 
     /** The OSC 8 hyperlink id at a screen position, or 0. */
     public int getHyperlinkIdAt(int row, int column) {
+        int rowsInHistory = mScreen.getActiveTranscriptRows();
+        if (row < -rowsInHistory || row >= mRows || column < 0 || column >= mColumns)
+            return 0;
         return TextStyle.decodeHyperlinkId(mScreen.getExtraStyleAt(row, column));
     }
 
